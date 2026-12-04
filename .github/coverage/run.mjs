@@ -30,6 +30,7 @@ try {
  fs.writeFileSync(path.join(cases,n),src.replace(target,(_line,prefix)=>prefix+"'../.github/coverage/browser-fixture.mjs';")
    .replace(/^([ \t]*)await page\.reload\(\);[ \t]*$/gm,(line,indent)=>
     indent+"await page.evaluate(async () => { const g = globalThis as any; if (!g.__coverage__) throw new Error('No coverage before reload'); await g.__sudokuCoverageSave(g.__coverage__); });\n"+line),{flag:'wx'});
+ fs.copyFileSync(path.join(root,'.github/coverage/ui.browser-case.ts'),path.join(cases,'coverage-ui.spec.ts'),fs.constants.COPYFILE_EXCL);
  const r=spawnSync(process.execPath,[path.resolve('node_modules/@playwright/test/cli.js'),'test','--config=.github/coverage/playwright.config.mjs'],{cwd:root,env:{...process.env,SUDOKU_COVERAGE_RAW:raw,SUDOKU_COVERAGE_CASES:cases,SUDOKU_COVERAGE_OUTPUT:path.join(tmp,'output')},stdio:'inherit'});
  if(r.error)throw r.error;
  if(r.status!==0)throw Error('Browser tests failed: '+(r.status??r.signal));
