@@ -61,3 +61,48 @@ test('solves a daily puzzle and records the streak once',async({page})=>{
  const stats=page.locator('[aria-label="Stats"]');
  await expect(stats.locator('dd')).toHaveText(['1','1','1']);
 });
+
+test('clear and hint tolerate no selection, then a completed starter remains counted once', async ({page})=>{
+ await page.goto('/app.html');
+ await page.getByRole('button',{name:'Easy',exact:true}).click();
+ await page.getByRole('button',{name:'Clear all',exact:true}).click();
+ await page.getByRole('button',{name:'Hint',exact:true}).click();
+ await expect(page.getByText(/Hint step: row/)).toBeVisible();
+ const puzzle=STARTER_PUZZLES.find(item=>item.difficulty==='easy')!;
+ for(const [index,given] of [...puzzle.givens].entries()){
+   if(given!=='0'&&given!=='.')continue;
+   await page.locator('[data-cell="'+index+'"]').focus();
+   await page.keyboard.press(puzzle.solution[index]);
+ }
+ await expect(page.getByText('Complete',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Hint',exact:true}).click();
+ await page.getByRole('button',{name:'Check puzzle'}).click();
+ await page.getByRole('button',{name:'Change puzzle'}).click();
+ await expect(page.locator('[aria-label="Stats"] dd')).toHaveText(['1','0','0']);
+});
+
+test('generated puzzles preserve their own clues across reload', async ({page})=>{
+ await page.goto('/app.html');
+ await page.getByRole('button',{name:'Generated medium',exact:true}).click();
+ const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('ninefold-daily-state-v1')!));
+ expect(before.puzzle.givens).toHaveLength(81);
+ await page.evaluate(async()=>{
+   const g=globalThis as typeof globalThis & {__coverage__:unknown;__sudokuCoverageSave:(data:unknown)=>Promise<void>};
+   await g.__sudokuCoverageSave(g.__coverage__);
+ });
+ await page.reload();
+ await expect(page.locator('[data-cell]')).toHaveCount(81);
+ await expect(page.getByText('Generated medium',{exact:false})).toBeVisible();
+ const givens=await page.locator('[data-cell]').evaluateAll(cells=>cells.map(cell=>cell.hasAttribute('disabled')?cell.textContent!.trim():'0').join(''));
+ expect(givens).toBe(before.puzzle.givens);
+});
+
+test('a broken host document reports its missing mount',async ({page})=>{
+ await page.addInitScript(()=>{
+   const query=document.querySelector.bind(document);
+   document.querySelector=((selector:string)=> selector==='#app'?null:query(selector)) as typeof document.querySelector;
+ });
+ const error=page.waitForEvent('pageerror');
+ await page.goto('/app.html');
+ expect((await error).message).toMatch(/Missing #app mount point/);
+});

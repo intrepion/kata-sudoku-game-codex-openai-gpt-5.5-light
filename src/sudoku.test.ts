@@ -6,6 +6,7 @@ import {
   hasPeerConflict,
   parsePuzzle,
   solvePuzzle,
+  solverRatingEvidence,
 } from "./sudoku";
 import { STARTER_PUZZLES } from "./starter-bank";
 
@@ -86,4 +87,27 @@ describe("Sudoku engine", () => {
     expect(solved.solutionCount).toBe(1);
     expect(solved.solution).toBe(generated.solution);
   });
+});
+
+describe("solver and difficulty boundaries", () => {
+  it("rejects fractional and out-of-range cell indices", () => {
+    const puzzle = parsePuzzle(".".repeat(81));
+    for (const index of [-1, 81, 0.5]) {
+      expect(() => candidatesFor(puzzle, index)).toThrow(/between 0 and 80/);
+      expect(() => hasPeerConflict(puzzle, index, 5)).toThrow(/between 0 and 80/);
+    }
+  });
+
+  it("returns no solution when a forced row digit is blocked by its column", () => {
+    const puzzle = parsePuzzle("123456780" + "000000009" + "0".repeat(63));
+    expect(candidatesFor(puzzle, 8)).toEqual([]);
+    expect(solvePuzzle(puzzle)).toEqual({ solution: null, solutionCount: 0 });
+  });
+
+  it.each([[48, "easy"], [49, "medium"], [53, "medium"], [54, "hard"]] as const)(
+    "rates the clue-count boundary at %i empty cells",
+    (empty, label) => {
+      expect(solverRatingEvidence("0".repeat(empty) + "1".repeat(81 - empty))).toMatch("Solver-rated " + label);
+    },
+  );
 });
